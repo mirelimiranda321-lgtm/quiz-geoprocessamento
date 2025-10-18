@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+  <meta name="theme-color" content="#f0f8ff" />
+  <title>Quiz de Geoprocessamento</title>
+
+  <!--
+    Salve este arquivo como "quiz.html" (sem espaços no nome).
+    Para funcionar em iOS/Android para outras pessoas:
+      - Hospede-o (Netlify Drop, GitHub Pages ou Google Drive).
+      - Não use caminhos file:/// no QR Code — use o link público gerado pelo serviço de hospedagem.
+  -->
+
+  <style>
+    :root{
+      --bg:#f0f8ff;
+      --primary:#3498db;
+      --primary-dark:#2980b9;
+      --text:#2c3e50;
+      --muted:#555;
+      --success:#2ecc71;
+      --error:#e74c3c;
+      --max-width:820px;
+    }
+    html,body{
+      height:100%;
+      margin:0;
+      font-family: "Arial", sans-serif;
+      background:var(--bg);
+      color:var(--text);
+      -webkit-font-smoothing:antialiased;
+      -moz-osx-font-smoothing:grayscale;
+    }
+    .wrap{
+      max-width:var(--max-width);
+      margin:24px auto;
+      padding:18px;
+      box-sizing:border-box;
+    }
+    header{
+      text-align:center;
+      margin-bottom:12px;
+    }
+    h1{
+      font-size:1.4rem;
+      margin:0 0 6px 0;
+    }
+    p.lead{
+      margin:0;
+      color:var(--muted);
+      font-size:0.95rem;
+    }
+
+    .card{
+      background:#ffffff;
+      border-radius:12px;
+      padding:16px;
+      box-shadow:0 6px 20px rgba(44,62,80,0.06);
+      margin-top:18px;
+    }
+
+    .question{
+      font-size:1.1rem;
+      margin:12px 0 16px 0;
+    }
+
+    .options{
+      display:flex;
+      flex-direction:column;
+      gap:10px;
+      align-items:center;
+    }
+
+    .options button{
+      width:100%;
+      max-width:360px;
+      padding:12px 14px;
+      font-size:1rem;
+      background:var(--primary);
+      color:#fff;
+      border:0;
+      border-radius:10px;
+      cursor:pointer;
+      transition:transform .08s ease, background .12s ease;
+    }
+    .options button:active{ transform:scale(.995); }
+    .options button:hover{ background:var(--primary-dark); }
+    .options button[disabled]{ opacity:.6; cursor:not-allowed; transform:none; }
+
+    .message{
+      text-align:center;
+      font-size:1rem;
+      min-height:1.6rem;
+      margin-top:12px;
+    }
+    .message.success{ color:var(--success); }
+    .message.error{ color:var(--error); }
+
+    .progress{
+      text-align:center;
+      color:var(--muted);
+      font-size:0.95rem;
+      margin-top:10px;
+    }
+
+    /* Resultado / Dicas */
+    .tips ul{
+      text-align:left;
+      padding-left:18px;
+      margin:8px 0 0 0;
+    }
+    footer{
+      text-align:center;
+      color:var(--muted);
+      margin-top:14px;
+      font-size:0.85rem;
+    }
+
+    /* Responsive */
+    @media (max-width:420px){
+      .wrap{ padding:12px; }
+      h1{ font-size:1.2rem; }
+      .options button{ max-width:320px; font-size:.98rem; padding:11px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>Quiz de Geoprocessamento</h1>
+      <p class="lead">Responda as perguntas para ver as dicas ao final.</p>
+    </header>
+
+    <main class="card" id="card">
+      <div id="quiz-container" aria-live="polite"></div>
+
+      <div id="message" class="message" role="status" aria-atomic="true"></div>
+      <div id="progress" class="progress" aria-hidden="false"></div>
+    </main>
+
+    <footer>
+      Abra este link no celular ou escaneie o QR Code (se hospedado). 
+    </footer>
+  </div>
+
+  <script>
+    // ====== Conteúdo do quiz (edite se quiser) ======
+    const quiz = [
+      {
+        question: "Qual ferramenta é usada para criar mapas digitais e analisar informações espaciais?",
+        options: ["Planilhas", "QGIS", "Word", "PowerPoint"],
+        answer: "QGIS"
+      },
+      {
+        question: "O que significa SIG?",
+        options: ["Sistema de Informação Geográfica", "Sistema Integrado de Gestão", "Software de Informação Global", "Sinal de Informação Geográfica"],
+        answer: "Sistema de Informação Geográfica"
+      },
+      {
+        question: "Qual dado de campo pode ser coletado para uso em geoprocessamento?",
+        options: ["Temperatura do computador", "Coordenadas GPS", "Número de telefone", "Senha do Wi-Fi"],
+        answer: "Coordenadas GPS"
+      },
+      {
+        question: "Qual finalidade principal do geoprocessamento na agricultura?",
+        options: ["Criar planilhas de pagamento", "Mapear áreas e otimizar cultivos", "Enviar e-mails", "Assistir vídeos"],
+        answer: "Mapear áreas e otimizar cultivos"
+      },
+      {
+        question: "Como se chama o processo de combinar imagens de satélite com informações do solo?",
+        options: ["Georreferenciamento", "Fotografia comum", "Digitação manual", "Fotocópia"],
+        answer: "Georreferenciamento"
+      }
+    ];
+
+    let currentQuestion = 0;
+
+    function loadQuestion(){
+      const container = document.getElementById('quiz-container');
+      const messageEl = document.getElementById('message');
+      const progressEl = document.getElementById('progress');
+      messageEl.textContent = '';
+      messageEl.className = 'message';
+
+      container.innerHTML = '';
+
+      // Se terminou: mostrar dicas (sem redirecionamento)
+      if(currentQuestion >= quiz.length){
+        container.innerHTML = `
+          <h2 style="text-align:center;margin:0 0 8px 0">Parabéns — Quiz completo!</h2>
+          <div class="tips">
+            <p>Aqui estão suas dicas:</p>
+            <ul>
+              <li>Observe o solo antes de plantar.</li>
+              <li>Use mapas de irrigação para economizar água.</li>
+              <li>Planeje o plantio por setores da fazenda.</li>
+              <li>Utilize coordenadas GPS para delimitar áreas de cultivo.</li>
+              <li>Combine imagens de satélite com dados do solo para melhor análise.</li>
+            </ul>
+          </div>
+        `;
+        progressEl.textContent = '';
+        return;
+      }
+
+      const q = quiz[currentQuestion];
+
+      const qEl = document.createElement('div');
+      qEl.className = 'question';
+      qEl.textContent = q.question;
+      container.appendChild(qEl);
+
+      const optionsEl = document.createElement('div');
+      optionsEl.className = 'options';
+      q.options.forEach(opt => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = opt;
+        btn.setAttribute('aria-label', 'Opção: ' + opt);
+        btn.addEventListener('click', () => checkAnswer(opt, btn));
+        optionsEl.appendChild(btn);
+      });
+      container.appendChild(optionsEl);
+
+      progressEl.textContent = `Pergunta ${currentQuestion + 1} de ${quiz.length}`;
+    }
+
+    function checkAnswer(selected, btnClicked){
+      const messageEl = document.getElementById('message');
+      const buttons = document.querySelectorAll('.options button');
+
+      // prevenir múltiplos cliques
+      buttons.forEach(b => b.disabled = true);
+
+      if(selected === quiz[currentQuestion].answer){
+        messageEl.classList.add('success');
+        messageEl.textContent = 'Resposta correta!';
+        setTimeout(() => {
+          currentQuestion++;
+          loadQuestion();
+        }, 900);
+      } else {
+        messageEl.classList.add('error');
+        messageEl.textContent = 'Ops! Tente novamente.';
+        setTimeout(() => {
+          buttons.forEach(b => b.disabled = false);
+          messageEl.textContent = '';
+          messageEl.className = 'message';
+        }, 900);
+      }
+    }
+
+    // Inicializar
+    loadQuestion();
+
+    // Pequena melhoria: evitar zoom indesejado em inputs no iOS (não temos inputs, mas prevenção)
+    (function preventMobileZoom(){
+      let lastTouchEnd = 0;
+      document.addEventListener('touchend', function(event) {
+        const now = (new Date()).getTime();
+        if (now - lastTouchEnd <= 300) {
+          event.preventDefault();
+        }
+        lastTouchEnd = now;
+      }, false);
+    })();
+  </script>
+</body>
+</html>
